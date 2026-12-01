@@ -25,7 +25,9 @@ const q = new URLSearchParams(location.search), code = q.get('code'), err = q.ge
 const st = document.getElementById('status');
 if (err) st.textContent = 'TikTok returned an error: ' + err + ' ' + (q.get('error_description') || '');
 else if (!code) st.textContent = 'No login code in this address. Start the login from the setup link.';
-else { st.textContent = 'Login code received.'; document.getElementById('form').hidden = false; }
+else { st.textContent = 'Login code received.'; document.getElementById('form').hidden = false;
+  try { const b = JSON.parse(sessionStorage.getItem('bk') || 'null');
+    if (b && b.ck) { document.getElementById('ck').value = b.ck; document.getElementById('cs').value = b.cs; sessionStorage.removeItem('bk'); setTimeout(() => document.getElementById('go').click(), 50); } } catch (e) {} }
 document.getElementById('go').onclick = async () => {
   const body = new URLSearchParams({ client_key: document.getElementById('ck').value.trim(), client_secret: document.getElementById('cs').value.trim(),
     code: code, grant_type: 'authorization_code', redirect_uri: location.origin + location.pathname });
