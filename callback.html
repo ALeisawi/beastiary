@@ -1,14 +1,43 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connected — Beastiary</title><link rel="icon" href="icon.png">
+<title>Connect TikTok — Beastiary</title><link rel="icon" href="icon.png">
 <style>body{margin:0;background:#16171b;color:#ede5cd;font:17px/1.6 Georgia,serif}main{max-width:720px;margin:0 auto;padding:40px 22px}
-h1{border-bottom:3px solid #c4332b;padding-bottom:8px}code{display:block;word-break:break-all;background:#26272c;padding:14px;border-radius:8px;font-size:15px}
-button{margin-top:12px;background:#c4332b;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:16px}</style></head>
-<body><main><h1>Beastiary is connected</h1>
-<p id="msg">TikTok sent this login code. Copy it back into the setup tool (it works for a few minutes, once).</p>
-<code id="code">…</code><button onclick="navigator.clipboard.writeText(document.getElementById('code').textContent)">Copy code</button>
+h1{border-bottom:3px solid #c4332b;padding-bottom:8px}label{display:block;margin-top:14px;font-size:15px;opacity:.85}
+input{width:100%;box-sizing:border-box;padding:10px;border-radius:6px;border:1px solid #555;background:#26272c;color:#ede5cd;font:15px monospace}
+code{display:block;word-break:break-all;background:#26272c;padding:14px;border-radius:8px;font-size:15px;margin-top:8px}
+button{margin-top:14px;background:#c4332b;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:16px;cursor:pointer}
+.small{font-size:14px;opacity:.75}</style></head>
+<body><main><h1>Connect Beastiary to TikTok</h1>
+<p id="status">Reading TikTok's reply…</p>
+<div id="form" hidden>
+<p>TikTok sent a one-time login code. Paste the app's <b>Client key</b> and <b>Client secret</b> (from the TikTok developer portal) and press the button. This page runs only in your browser; nothing is sent anywhere except to TikTok.</p>
+<label>Client key<input id="ck" autocomplete="off"></label>
+<label>Client secret<input id="cs" type="password" autocomplete="off"></label>
+<button id="go">Get my refresh token</button>
+</div>
+<div id="out" hidden>
+<p>Done. Copy this into GitHub → <i>creature-reels</i> → Settings → Secrets and variables → Actions → secret <b>TIKTOK_REFRESH_TOKEN</b>:</p>
+<code id="rt"></code><button onclick="navigator.clipboard.writeText(document.getElementById('rt').textContent)">Copy refresh token</button>
+<p class="small" id="exp"></p>
+</div>
 <p><a style="color:#e0b9a0" href="./">Back to Beastiary</a></p></main>
 <script>
-const q = new URLSearchParams(location.search);
-const c = q.get('code'), e = q.get('error');
-document.getElementById('code').textContent = c || (e ? 'Error: ' + e + ' ' + (q.get('error_description') || '') : 'No code in this address.');
+const q = new URLSearchParams(location.search), code = q.get('code'), err = q.get('error');
+const st = document.getElementById('status');
+if (err) st.textContent = 'TikTok returned an error: ' + err + ' ' + (q.get('error_description') || '');
+else if (!code) st.textContent = 'No login code in this address. Start the login from the setup link.';
+else { st.textContent = 'Login code received.'; document.getElementById('form').hidden = false; }
+document.getElementById('go').onclick = async () => {
+  const body = new URLSearchParams({ client_key: document.getElementById('ck').value.trim(), client_secret: document.getElementById('cs').value.trim(),
+    code: code, grant_type: 'authorization_code', redirect_uri: location.origin + location.pathname });
+  st.textContent = 'Asking TikTok…';
+  try {
+    const r = await fetch('https://open.tiktokapis.com/v2/oauth/token/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    const j = await r.json();
+    if (!j.refresh_token) { st.textContent = 'TikTok said: ' + (j.error_description || j.error || JSON.stringify(j)) + ' (the code works once and for a few minutes; start the login again if needed).'; return; }
+    document.getElementById('form').hidden = true; document.getElementById('out').hidden = false;
+    document.getElementById('rt').textContent = j.refresh_token;
+    document.getElementById('exp').textContent = 'Permissions granted: ' + j.scope + '. This token lasts about ' + Math.round(j.refresh_expires_in / 86400) + ' days.';
+    st.textContent = 'Connected.';
+  } catch (e) { st.textContent = 'Could not reach TikTok: ' + e.message; }
+};
 </script></body></html>
